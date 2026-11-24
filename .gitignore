@@ -8,3 +8,7 @@ coverage/
 test-results.log
 auto-heal-pr.md
 auto-heal-files.txt
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/

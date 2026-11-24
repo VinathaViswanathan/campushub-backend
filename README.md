@@ -92,6 +92,17 @@ The client has three main components: `ResourceList` (resources grouped by type,
 
 Error body: `{ "code": "DOUBLE_BOOKING", "message": "Resource is already reserved for this time slot." }`
 
+## End-to-end tests (Playwright + BDD)
+
+Acceptance criteria live in `e2e/scenarios/reservation.feature` (Gherkin); `e2e/reservation.spec.ts` automates each scenario with accessibility locators (`getByRole`, `getByLabel`, `getByText`). Playwright starts both servers itself: the real API on an in-memory MongoDB (port 3100, no Docker needed) and the React dev server (port 5174), on ports separate from normal development.
+
+```bash
+npx playwright install        # once: downloads Chromium, Firefox, and WebKit
+npm run test:e2e              # headless, all three browsers
+npm run test:e2e:ui           # Playwright UI mode
+npx playwright show-report    # HTML report of the last run
+```
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, and `npm test` on every push and pull request to `main`. When Jest fails on a pull request, an `auto-fix` job asks an AI model (Anthropic, or any OpenAI-compatible API) for a patch, verifies it against the full test suite, and opens a `fix/auto-heal-<run id>` pull request for human review. Details and safeguards: `docs/lab8-ci-auto-heal.md`.

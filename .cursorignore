@@ -9,6 +9,9 @@ package-lock.json
 dist/
 build/
 coverage/
+playwright-report/
+test-results/
+blob-report/
 .vite/
 *.map
 *.tsbuildinfo

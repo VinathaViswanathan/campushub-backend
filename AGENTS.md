@@ -61,6 +61,12 @@ Domain rules (enforced in `services/`):
 - Fuzz tests use `seededRandom` from `src/test/factories.ts` so failures are reproducible.
 - Coverage gate (`jest.config.ts`): 80% statements and branches for `src/services/` and `src/controllers/`.
 
+## End-to-end tests (`e2e/`)
+
+- `e2e/scenarios/reservation.feature` is the acceptance criteria; `e2e/reservation.spec.ts` mirrors it step for step (`test.step` text = Gherkin text). Change both together.
+- Selectors live in `e2e/support/campushub.page.ts` and use roles, labels, and visible text only; never CSS classes or XPath. If an element can't be found accessibly, fix the UI's semantics (label, role, accessible name) instead of adding a brittle selector.
+- Each test resets data via the test-only control server (`e2e/support/start-e2e-api.ts`); tests run serially (`workers: 1`).
+
 ## CI and auto-heal (`.github/workflows/ci.yml`)
 
 - Every push/PR to `main` runs `npm ci`, `npm run lint`, and `npm test`. Keep all three green.

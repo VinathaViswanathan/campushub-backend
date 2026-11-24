@@ -9,11 +9,14 @@
     "start": "node dist/app.js",
     "typecheck": "tsc --noEmit",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
+    "typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
     "seed": "tsx src/scripts/seed.ts",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "test:smoke": "bash scripts/smoke-test.sh"
   },
   "keywords": [],
@@ -27,6 +30,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.2",
