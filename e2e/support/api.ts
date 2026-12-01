@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test';
-import type { Reservation, Resource } from '../../shared/api-types';
+import type { AccessToken, Reservation, Resource } from '../../shared/api-types';
 import { to24h } from './campushub.page';
 import { E2E_PORTS } from './test-data';
 
@@ -13,6 +13,13 @@ export async function resetData(request: APIRequestContext): Promise<void> {
   expect(response.status(), 'E2E data reset').toBe(204);
 }
 
+/** Signs in as a user through the dev-login endpoint and returns an Authorization header. */
+async function authHeaderFor(request: APIRequestContext, userId: string): Promise<Record<string, string>> {
+  const response = await request.post('/api/v1/auth/dev-login', { data: { userId } });
+  expect(response.status(), `sign in as ${userId}`).toBe(200);
+  return { Authorization: `Bearer ${((await response.json()) as AccessToken).token}` };
+}
+
 async function resourceIdByName(request: APIRequestContext, name: string): Promise<string> {
   const response = await request.get('/api/v1/resources');
   expect(response.ok()).toBe(true);
@@ -21,12 +28,13 @@ async function resourceIdByName(request: APIRequestContext, name: string): Promi
   return resource.id;
 }
 
-/** Books a slot as another student via the API (dates are UTC, matching the browser). */
+/** Books a slot via the API as `userId`, signed in as that user (dates are UTC, matching the browser). */
 export async function reserveViaApi(
   request: APIRequestContext,
   booking: { resource: string; userId: string; date: string; start: string; end: string },
 ): Promise<Reservation> {
   const response = await request.post('/api/v1/reservations', {
+    headers: await authHeaderFor(request, booking.userId),
     data: {
       resourceId: await resourceIdByName(request, booking.resource),
       userId: booking.userId,
@@ -39,7 +47,9 @@ export async function reserveViaApi(
 }
 
 export async function activeReservations(request: APIRequestContext, userId: string): Promise<Reservation[]> {
-  const response = await request.get(`/api/v1/reservations/user/${encodeURIComponent(userId)}`);
+  const response = await request.get(`/api/v1/reservations/user/${encodeURIComponent(userId)}`, {
+    headers: await authHeaderFor(request, userId),
+  });
   expect(response.ok()).toBe(true);
   return (await response.json()) as Reservation[];
 }

@@ -40,3 +40,13 @@ export class ReservationNotFoundError extends DomainError {
 export class InvalidStatusTransitionError extends DomainError {
   readonly code = 'INVALID_STATUS_TRANSITION' as const;
 }
+
+/** Missing, malformed, invalid, or expired credentials (HTTP 401). */
+export class UnauthorizedError extends DomainError {
+  readonly code = 'UNAUTHORIZED' as const;
+}
+
+/** Authenticated, but not allowed to perform this action (HTTP 403). */
+export class ForbiddenError extends DomainError {
+  readonly code = 'FORBIDDEN' as const;
+}

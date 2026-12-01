@@ -85,6 +85,21 @@ export async function createReservation(input: CreateReservationInput): Promise<
   });
 }
 
+/**
+ * The userId that owns a reservation, for authorization checks.
+ * Unknown or malformed (non-ObjectId) ids -> RESERVATION_NOT_FOUND.
+ */
+export async function getReservationOwner(id: string): Promise<string> {
+  if (!isObjectIdString(id)) {
+    throw new ReservationNotFoundError(`Reservation ${id} does not exist.`);
+  }
+  const doc = await Reservation.findById(id);
+  if (!doc) {
+    throw new ReservationNotFoundError(`Reservation ${id} does not exist.`);
+  }
+  return doc.userId;
+}
+
 /** A user's active (PENDING or CONFIRMED) reservations, sorted by startTime. */
 export async function getActiveReservationsForUser(userId: string): Promise<ReservationDTO[]> {
   const docs = await Reservation.find({

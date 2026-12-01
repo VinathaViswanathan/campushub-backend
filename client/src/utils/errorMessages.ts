@@ -16,6 +16,10 @@ export function toUserMessage(err: unknown): string {
       return 'This reservation no longer exists.';
     case 'VALIDATION_ERROR':
       return err.message;
+    case 'UNAUTHORIZED':
+      return 'Your session has expired or is invalid. Switch student to sign in again.';
+    case 'FORBIDDEN':
+      return 'You can only view and change your own reservations.';
     case 'NETWORK_ERROR':
       return 'Cannot reach the CampusHub server. Make sure the backend is running, then try again.';
     default:

@@ -38,7 +38,7 @@ Prerequisites: Node.js 20+ and a running MongoDB instance (local install, Docker
 
 ```bash
 npm install
-cp .env-example .env          # then edit MONGO_URI if needed
+cp .env-example .env          # then set JWT_SECRET (see below) and edit MONGO_URI if needed
 
 # Start MongoDB locally with Docker (if not installed natively):
 docker run -d --name campushub-mongo -p 27017:27017 mongo:7
@@ -77,16 +77,28 @@ The client has three main components: `ResourceList` (resources grouped by type,
 | `PORT`       | no       | `3000`        | HTTP port                          |
 | `API_PREFIX` | no       | `/api/v1`     | Base path (matches OpenAPI server) |
 | `NODE_ENV`   | no       | `development` | Environment label shown at startup |
+| `JWT_SECRET` | yes      | (none)        | Access-token signing secret, at least 32 characters |
+| `JWT_TTL_SECONDS` | no  | `3600`        | Access-token lifetime in seconds   |
+| `AUTH_DEV_LOGIN` | no   | off           | `true` enables `POST /auth/dev-login` (ignored in production) |
 
 ## Endpoints
 
-| Method | Path                                 | Success | Errors             |
-|--------|--------------------------------------|---------|--------------------|
-| GET    | `/api/v1/resources?type=ROOM`        | 200     | 400, 500           |
-| POST   | `/api/v1/reservations`               | 201     | 400, 404, 409, 500 |
-| GET    | `/api/v1/reservations/user/{userId}` | 200     | 400, 500           |
-| PATCH  | `/api/v1/reservations/{id}/cancel`   | 200     | 400, 404, 500      |
-| PATCH  | `/api/v1/reservations/{id}/confirm`  | 200     | 400, 404, 409, 500 |
+| Method | Path                                 | Auth | Success | Errors |
+|--------|--------------------------------------|------|---------|--------|
+| GET    | `/api/v1/resources?type=ROOM`        | public | 200   | 400, 500 |
+| POST   | `/api/v1/reservations`               | own `userId` (or staff) | 201 | 400, 401, 403, 404, 409, 500 |
+| GET    | `/api/v1/reservations/user/{userId}` | own list (or staff) | 200 | 400, 401, 403, 500 |
+| PATCH  | `/api/v1/reservations/{id}/cancel`   | owner (or staff) | 200 | 400, 401, 403, 404, 500 |
+| PATCH  | `/api/v1/reservations/{id}/confirm`  | staff only | 200 | 400, 401, 403, 404, 409, 500 |
+| POST   | `/api/v1/auth/dev-login`             | public, dev only | 200 | 400, 500 |
+
+Reservation endpoints need `Authorization: Bearer <token>`. In development, get a token with:
+
+```bash
+curl -s -X POST localhost:3000/api/v1/auth/dev-login -H "Content-Type: application/json" -d '{"userId":"user-456"}'
+```
+
+Add `"role":"STAFF"` for a staff token. Security design and audit: `docs/security-audit.md`.
 
 `GET /resources` accepts `type` and `isAvailable` (`true`/`false`) query filters, combined with AND.
 

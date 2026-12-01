@@ -14,20 +14,25 @@ servers:
   - url: http://localhost:3000/api/v1
     description: Local Development Server
 
-# No authentication is implemented for this lab; all operations are public.
-security: []
+# Reservation endpoints require a Bearer JWT (see components.securitySchemes).
+# Public operations override this with `security: []`.
+security:
+  - bearerAuth: []
 
 tags:
   - name: Resources
     description: Bookable campus resources (rooms, equipment, labs).
   - name: Reservations
     description: Time-slotted reservations of campus resources.
+  - name: Auth
+    description: Development-only token issuing (real tokens come from the identity provider).
 
 paths:
   /resources:
     get:
       tags: [Resources]
       operationId: listResources
+      security: []
       summary: List all resources
       description: >-
         Returns every campus resource, optionally filtered by resource type and/or
@@ -76,7 +81,8 @@ paths:
         readOnly and assigned by the server (new reservations start as PENDING).
         Returns 409 Conflict if the resource already has an active (PENDING or
         CONFIRMED) reservation that overlaps the requested time block, or if the
-        resource is not available.
+        resource is not available. Authorization: `userId` must be the caller's own id
+        (token `sub`) unless the caller is STAFF or ADMIN.
       requestBody:
         required: true
         content:
@@ -115,6 +121,10 @@ paths:
               example:
                 code: DOUBLE_BOOKING
                 message: Resource is already reserved for this time slot.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -144,6 +154,10 @@ paths:
                   $ref: '#/components/schemas/Reservation'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -170,6 +184,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/ReservationNotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -205,10 +223,52 @@ paths:
               example:
                 code: INVALID_STATUS_TRANSITION
                 message: Reservation 665f1c2e9b1d4a0012345678 is CANCELLED and cannot be confirmed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/dev-login:
+    post:
+      tags: [Auth]
+      operationId: devLogin
+      summary: Issue a development access token
+      description: >-
+        Development and testing only. Exists only when the server runs with
+        AUTH_DEV_LOGIN=true and NODE_ENV is not production; otherwise this path returns 404.
+        In production, access tokens are issued by the university identity provider.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DevLoginRequest'
+      responses:
+        '200':
+          description: A signed access token for the given user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '500':
           $ref: '#/components/responses/InternalError'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        HS256-signed JWT. Claims: `sub` (user id), `role` (STUDENT, STAFF, or ADMIN),
+        `iat`, `exp`. Students may only create, list, and cancel their own reservations;
+        only STAFF and ADMIN may confirm, or act on other users' reservations.
+
   parameters:
     ReservationId:
       name: id
@@ -307,6 +367,42 @@ components:
           enum: [PENDING, CONFIRMED, CANCELLED]
           example: PENDING
 
+    DevLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          pattern: '^[A-Za-z0-9._@-]{1,64}$'
+          example: user-456
+        role:
+          type: string
+          enum: [STUDENT, STAFF, ADMIN]
+          default: STUDENT
+
+    AccessToken:
+      type: object
+      additionalProperties: false
+      required: [token, tokenType, expiresIn, userId, role]
+      properties:
+        token:
+          type: string
+          description: 'JWT to send as the header `Authorization: Bearer <token>`.'
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: Lifetime in seconds.
+          example: 3600
+        userId:
+          type: string
+          example: user-456
+        role:
+          type: string
+          enum: [STUDENT, STAFF, ADMIN]
+
     ErrorResponse:
       type: object
       description: Standard error payload returned for every non-2xx response.
@@ -324,6 +420,8 @@ components:
             - DOUBLE_BOOKING
             - RESERVATION_NOT_FOUND
             - INVALID_STATUS_TRANSITION
+            - UNAUTHORIZED
+            - FORBIDDEN
             - NOT_FOUND
             - INTERNAL_ERROR
           example: VALIDATION_ERROR
@@ -351,6 +449,29 @@ components:
           example:
             code: RESERVATION_NOT_FOUND
             message: Reservation 665f1c2e9b1d4a0012345678 does not exist.
+    Unauthorized:
+      description: Missing, malformed, invalid, or expired access token.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: UNAUTHORIZED
+            message: Missing or malformed Authorization header. Use "Bearer <token>".
+    Forbidden:
+      description: Authenticated, but not allowed to act on this user's reservations.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: FORBIDDEN
+            message: You can only access your own reservations.
     InternalError:
       description: Unexpected server error.
       content:

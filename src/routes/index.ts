@@ -1,10 +1,17 @@
 import { Router } from 'express';
+import authRoutes from './auth.routes';
 import reservationRoutes from './reservation.routes';
 import resourceRoutes from './resource.routes';
 
-const apiRouter: Router = Router();
+export interface ApiRouterOptions {
+  /** Mount POST /auth/dev-login (development and tests only). */
+  authDevLogin: boolean;
+}
 
-apiRouter.use('/resources', resourceRoutes);
-apiRouter.use('/reservations', reservationRoutes);
-
-export default apiRouter;
+export function buildApiRouter(options: ApiRouterOptions): Router {
+  const apiRouter: Router = Router();
+  apiRouter.use('/resources', resourceRoutes);
+  apiRouter.use('/reservations', reservationRoutes);
+  if (options.authDevLogin) apiRouter.use('/auth', authRoutes);
+  return apiRouter;
+}

@@ -1,4 +1,5 @@
 import type {
+  AccessToken,
   ApiErrorCode,
   CreateReservationRequest,
   ErrorResponse,
@@ -45,12 +46,26 @@ function isErrorResponse(value: unknown): value is ErrorResponse {
   return typeof record.code === 'string' && typeof record.message === 'string';
 }
 
+/**
+ * The signed-in user's access token. Kept in memory only (not localStorage), so a script
+ * injected into the page cannot read it from storage; a reload signs in again.
+ */
+let accessToken: string | null = null;
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
-      headers: { Accept: 'application/json', ...init.headers },
+      headers: {
+        Accept: 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...init.headers,
+      },
     });
   } catch (err) {
     if (isAbortError(err)) throw err;
@@ -129,6 +144,19 @@ export function cancelReservation(
 ): Promise<Reservation> {
   return request<Reservation>(`/reservations/${encodeURIComponent(reservationId)}/cancel`, {
     method: 'PATCH',
+    signal: options.signal,
+  });
+}
+
+/**
+ * POST /auth/dev-login: development-only sign-in that returns an access token for a user id.
+ * In production the token would come from the university's identity provider instead.
+ */
+export function devLogin(userId: string, options: RequestOptions = {}): Promise<AccessToken> {
+  return request<AccessToken>('/auth/dev-login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId }),
     signal: options.signal,
   });
 }

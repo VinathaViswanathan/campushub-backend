@@ -34,6 +34,7 @@ Request flow: `routes/` (verb + path only) → `controllers/` → `services/` �
 - **Services** hold business rules and all database access. No `express` imports, no HTTP status codes. Return plain DTOs, never Mongoose documents. Fail by throwing a `DomainError` subclass from `errors/domain.errors.ts`.
 - **`middleware/errorHandler.ts`** is the only place errors become HTTP responses (`{ code, message }`). A new error code gets its status there.
 - `config/` is the only reader of `process.env`. No hardcoded secrets, ports, or URLs.
+- **Security (see `docs/security-audit.md`):** every reservation route uses `authenticate` plus an authorization check from `middleware/auth.ts` (own data unless STAFF/ADMIN; confirm is staff-only). New routes that touch user data must do the same and get tests in `security.routes.test.ts`. Never trust a user id from the body or path without comparing it to the token. Keep `sanitizeRequest` before the routes. Do not add dependencies without running `npm run security:scan`.
 - Controllers never import `mongoose` or `models/`.
 
 Domain rules (enforced in `services/`):

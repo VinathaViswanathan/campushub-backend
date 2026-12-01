@@ -15,6 +15,7 @@ import {
   confirmReservation,
   createReservation,
   getActiveReservationsForUser,
+  getReservationOwner,
 } from '../reservation.service';
 
 /**
@@ -284,5 +285,16 @@ describe('confirmReservation', () => {
 
   it.each([new Types.ObjectId().toString(), 'rsv-999'])('rejects unknown id %p', async (id) => {
     await expect(confirmReservation(id)).rejects.toThrow(ReservationNotFoundError);
+  });
+});
+
+describe('getReservationOwner', () => {
+  it('returns the userId of the reservation', async () => {
+    const booking = await createReservation(reservationInput(resourceId, TEN, ELEVEN, 'owner-7'));
+    await expect(getReservationOwner(booking.id)).resolves.toBe('owner-7');
+  });
+
+  it.each([new Types.ObjectId().toString(), 'rsv-999'])('rejects unknown id %p', async (id) => {
+    await expect(getReservationOwner(id)).rejects.toThrow(ReservationNotFoundError);
   });
 });

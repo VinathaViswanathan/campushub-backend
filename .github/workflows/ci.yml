@@ -57,6 +57,34 @@ jobs:
           path: test-results.log
           retention-days: 7
 
+  security:
+    name: Security scan
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # npm audit (fails on high/critical) + eslint-plugin-security; writes docs/security-scan-results.md
+      - name: Run security scan
+        run: npm run security:scan
+
+      - name: Upload scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-scan-results
+          path: docs/security-scan-results.md
+          retention-days: 30
+
   auto-fix:
     name: Auto-heal failing tests
     needs: test

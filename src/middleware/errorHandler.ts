@@ -15,6 +15,8 @@ const HTTP_STATUS_BY_CODE: Record<DomainErrorCode, number> = {
   DOUBLE_BOOKING: 409,
   RESERVATION_NOT_FOUND: 404,
   INVALID_STATUS_TRANSITION: 409,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
 };
 
 function send(res: Response, status: number, body: ErrorResponse): void {
@@ -37,6 +39,7 @@ function getBodyParserErrorType(err: unknown): string | undefined {
 /** Express recognizes error middleware by its 4-argument signature. */
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof DomainError) {
+    if (err.code === 'UNAUTHORIZED') res.setHeader('WWW-Authenticate', 'Bearer');
     send(res, HTTP_STATUS_BY_CODE[err.code], { code: err.code, message: err.message });
     return;
   }

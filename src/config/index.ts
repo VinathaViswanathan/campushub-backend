@@ -11,6 +11,12 @@ export interface AppConfig {
   readonly port: number;
   readonly mongoUri: string;
   readonly apiPrefix: string;
+  /** HMAC secret for access tokens (JWT_SECRET, at least 32 characters). */
+  readonly jwtSecret: string;
+  /** Access token lifetime in seconds (JWT_TTL_SECONDS, default 3600). */
+  readonly jwtTtlSeconds: number;
+  /** POST /auth/dev-login is mounted only if AUTH_DEV_LOGIN=true and NODE_ENV is not production. */
+  readonly authDevLogin: boolean;
 }
 
 function requireEnv(name: string): string {
@@ -34,9 +40,30 @@ function parsePort(raw: string | undefined, fallback: number): number {
   return port;
 }
 
+function requireSecret(name: string, minLength: number): string {
+  const value = requireEnv(name);
+  if (value.length < minLength) {
+    throw new Error(`${name} must be at least ${minLength} characters long.`);
+  }
+  return value;
+}
+
+function parsePositiveInt(raw: string | undefined, fallback: number, name: string): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) throw new Error(`Invalid ${name} value: "${raw}"`);
+  return value;
+}
+
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+
 export const config: AppConfig = Object.freeze({
-  nodeEnv: process.env.NODE_ENV ?? 'development',
+  nodeEnv,
   port: parsePort(process.env.PORT, 3000),
   mongoUri: requireEnv('MONGO_URI'),
   apiPrefix: process.env.API_PREFIX ?? '/api/v1',
+  jwtSecret: requireSecret('JWT_SECRET', 32),
+  jwtTtlSeconds: parsePositiveInt(process.env.JWT_TTL_SECONDS, 3600, 'JWT_TTL_SECONDS'),
+  // Never in production, even if the flag is set by mistake.
+  authDevLogin: process.env.AUTH_DEV_LOGIN === 'true' && nodeEnv !== 'production',
 });

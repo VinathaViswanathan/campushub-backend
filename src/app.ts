@@ -2,16 +2,29 @@ import express, { type Express } from 'express';
 import { config } from './config';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
-import apiRouter from './routes';
+import { sanitizeRequest } from './middleware/sanitize';
+import { securityHeaders } from './middleware/securityHeaders';
+import { buildApiRouter } from './routes';
+
+export interface CreateAppOptions {
+  /** Defaults to config.authDevLogin (AUTH_DEV_LOGIN=true and not production). */
+  authDevLogin?: boolean;
+}
 
 /** Builds the Express app without starting it (handy for tests). */
-export function createApp(): Express {
+export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
 
-  app.use(express.json());
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
+  app.use(express.json({ limit: '10kb' }));
+  app.use(sanitizeRequest);
 
   // Base path matches the OpenAPI server URL: http://localhost:3000/api/v1
-  app.use(config.apiPrefix || '/', apiRouter);
+  app.use(
+    config.apiPrefix || '/',
+    buildApiRouter({ authDevLogin: options.authDevLogin ?? config.authDevLogin }),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
@@ -29,11 +42,11 @@ async function start(): Promise<void> {
     );
   });
 
-  const shutdown = async (signal: string): Promise<void> => {
+  const shutdown = async (signal: string, exitCode = 0): Promise<void> => {
     console.log(`[app] ${signal} received, shutting down...`);
     server.close();
     await disconnectDatabase();
-    process.exit(0);
+    process.exit(exitCode);
   };
 
   process.on('SIGINT', () => {
@@ -42,6 +55,15 @@ async function start(): Promise<void> {
   process.on('SIGTERM', () => {
     void shutdown('SIGTERM');
   });
+  // Request errors are handled by errorHandler; this catches stray background rejections so they
+  // are logged and the process restarts cleanly instead of continuing in an unknown state.
+  process.on('unhandledRejection', (reason: unknown) => {
+    console.error('[app] Unhandled promise rejection:', reason);
+    void shutdown('unhandledRejection', 1);
+  });
+  if (config.authDevLogin) {
+    console.warn('[app] AUTH_DEV_LOGIN is enabled: POST /auth/dev-login issues tokens. Never enable in production.');
+  }
 }
 
 if (require.main === module) {

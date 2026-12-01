@@ -2,6 +2,7 @@ import type { ResourceType } from '../../../shared/api-types';
 
 /** Contract types live in shared/api-types.d.ts (shared with the backend). */
 export type {
+  AccessToken,
   ApiErrorCode,
   CreateReservationRequest,
   ErrorResponse,

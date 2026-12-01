@@ -1,4 +1,6 @@
+import type { UserRole } from '../../shared/api-types';
 import { Resource, type IResource, type ResourceDocument } from '../models/Resource.model';
+import { signAccessToken } from '../services/token.service';
 import type { CreateReservationInput } from '../types/reservation.types';
 
 /** Test-data helpers shared by the service and route tests. */
@@ -39,4 +41,9 @@ export function seededRandom(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** An Authorization header value with a freshly signed access token. */
+export function bearer(userId: string, role: UserRole = 'STUDENT'): string {
+  return `Bearer ${signAccessToken({ id: userId, role })}`;
 }

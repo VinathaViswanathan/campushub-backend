@@ -2,14 +2,17 @@ import { useState, type FormEvent } from 'react';
 import type { Resource } from './api/types';
 import { BookingForm } from './components/BookingForm';
 import { ResourceList } from './components/ResourceList';
+import { ErrorBanner } from './components/ErrorBanner';
 import { UserReservations } from './components/UserReservations';
+import { useSession } from './hooks/useSession';
 import styles from './App.module.css';
 
-/** The API has no authentication yet, so the student identifies themselves by ID. */
+/** Development sign-in: the student picks an id and the API issues them an access token. */
 const DEFAULT_USER_ID = 'user-456';
 
 export default function App() {
-  const [userId, setUserId] = useState(DEFAULT_USER_ID);
+  const session = useSession(DEFAULT_USER_ID);
+  const userId = session.userId ?? '';
   const [userIdDraft, setUserIdDraft] = useState(DEFAULT_USER_ID);
   const [selectedResource, setSelectedResource] = useState<Resource | null>(null);
   // Bumped after each successful booking so "My bookings" re-fetches.
@@ -18,7 +21,7 @@ export default function App() {
   function handleUserSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next = userIdDraft.trim();
-    if (next !== '') setUserId(next);
+    if (next !== '') void session.signIn(next);
   }
 
   return (
@@ -35,7 +38,10 @@ export default function App() {
               autoComplete="off"
               spellCheck={false}
             />
-            <button type="submit" disabled={userIdDraft.trim() === '' || userIdDraft.trim() === userId}>
+            <button
+              type="submit"
+              disabled={session.isSigningIn || userIdDraft.trim() === '' || userIdDraft.trim() === userId}
+            >
               Switch
             </button>
           </form>
@@ -49,6 +55,7 @@ export default function App() {
         />
 
         <div className={styles.sideColumn}>
+          {session.error && <ErrorBanner message={session.error} />}
           {selectedResource ? (
             <BookingForm
               key={selectedResource.id}
@@ -65,7 +72,9 @@ export default function App() {
               </p>
             </section>
           )}
-          <UserReservations userId={userId} refreshKey={bookingsRefreshKey} />
+          {session.userId && (
+            <UserReservations key={session.userId} userId={session.userId} refreshKey={bookingsRefreshKey} />
+          )}
         </div>
       </main>
     </div>

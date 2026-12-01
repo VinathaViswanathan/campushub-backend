@@ -43,6 +43,8 @@ export type ApiErrorCode =
   | 'DOUBLE_BOOKING'
   | 'RESERVATION_NOT_FOUND'
   | 'INVALID_STATUS_TRANSITION'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'INTERNAL_ERROR';
 
@@ -50,4 +52,22 @@ export type ApiErrorCode =
 export interface ErrorResponse {
   code: ApiErrorCode;
   message: string;
+}
+
+/** components.schemas.User.role; also the `role` claim in access tokens. */
+export type UserRole = 'STUDENT' | 'STAFF' | 'ADMIN';
+
+/** POST /auth/dev-login request body (development only). */
+export interface DevLoginRequest {
+  userId: string;
+  role?: UserRole;
+}
+
+/** components.schemas.AccessToken */
+export interface AccessToken {
+  token: string;
+  tokenType: 'Bearer';
+  expiresIn: number;
+  userId: string;
+  role: UserRole;
 }

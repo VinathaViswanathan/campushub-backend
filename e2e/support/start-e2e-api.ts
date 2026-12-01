@@ -22,6 +22,9 @@ async function main(): Promise<void> {
   // src/config reads these when first imported, so set them before importing the app.
   process.env.MONGO_URI = mongo.getUri('campushub-e2e');
   process.env.PORT = String(E2E_PORTS.api);
+  // E2E-only signing secret; dev login lets the UI and the specs obtain tokens.
+  process.env.JWT_SECRET = 'e2e-only-jwt-secret-not-for-production-use';
+  process.env.AUTH_DEV_LOGIN = 'true';
 
   const { connectDatabase, disconnectDatabase } = await import('../../src/config/database');
   const { createApp } = await import('../../src/app');

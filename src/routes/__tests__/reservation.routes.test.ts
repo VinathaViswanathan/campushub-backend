@@ -3,9 +3,13 @@ import { Types } from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../../app';
 import { Reservation } from '../../models/Reservation.model';
-import { createResource, seededRandom } from '../../test/factories';
+import { bearer, createResource, seededRandom } from '../../test/factories';
 
-/** End-to-end HTTP tests: routing, validation, controllers, services, and errorHandler together. */
+/**
+ * End-to-end HTTP tests: routing, auth, validation, controllers, services, and errorHandler together.
+ * Requests authenticate as student-1 (the booking owner) unless a test says otherwise;
+ * access-control cases live in security.routes.test.ts.
+ */
 
 const app = createApp();
 const API = '/api/v1';
@@ -18,8 +22,10 @@ const body = (overrides: Record<string, unknown> = {}): Record<string, unknown> 
   endTime: '2026-12-01T11:00:00Z',
   ...overrides,
 });
+const STUDENT = bearer('student-1');
+const STAFF = bearer('staff-1', 'STAFF');
 const book = (payload: Record<string, unknown> = body()) =>
-  request(app).post(`${API}/reservations`).send(payload);
+  request(app).post(`${API}/reservations`).set('Authorization', STUDENT).send(payload);
 
 beforeEach(async () => {
   resourceId = (await createResource({ name: 'Robotics Lab', type: 'LAB' })).id;
@@ -113,6 +119,7 @@ describe('POST /reservations', () => {
   it('400 INVALID_JSON for a malformed body', async () => {
     const res = await request(app)
       .post(`${API}/reservations`)
+      .set('Authorization', STUDENT)
       .set('Content-Type', 'application/json')
       .send('{"resourceId": ');
     expect(res.status).toBe(400);
@@ -156,44 +163,44 @@ describe('GET /reservations/user/:userId', () => {
     const later = await book(body({ startTime: '2026-12-02T10:00:00Z', endTime: '2026-12-02T11:00:00Z' }));
     const earlier = await book();
     const cancelled = await book(body({ startTime: '2026-12-03T10:00:00Z', endTime: '2026-12-03T11:00:00Z' }));
-    await request(app).patch(`${API}/reservations/${cancelled.body.id}/cancel`).expect(200);
+    await request(app).patch(`${API}/reservations/${cancelled.body.id}/cancel`).set('Authorization', STUDENT).expect(200);
 
-    const res = await request(app).get(`${API}/reservations/user/student-1`);
+    const res = await request(app).get(`${API}/reservations/user/student-1`).set('Authorization', STUDENT);
     expect(res.status).toBe(200);
     expect(res.body.map((r: { id: string }) => r.id)).toEqual([earlier.body.id, later.body.id]);
   });
 
   it('200 [] for a user with no bookings', async () => {
-    await request(app).get(`${API}/reservations/user/nobody`).expect(200, []);
+    await request(app).get(`${API}/reservations/user/nobody`).set('Authorization', bearer('nobody')).expect(200, []);
   });
 });
 
 describe('PATCH /reservations/:id/cancel and /confirm', () => {
   it('cancel returns 200 CANCELLED, frees the slot, and is idempotent', async () => {
     const { body: created } = await book();
-    const res = await request(app).patch(`${API}/reservations/${created.id}/cancel`);
+    const res = await request(app).patch(`${API}/reservations/${created.id}/cancel`).set('Authorization', STUDENT);
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('CANCELLED');
 
-    await request(app).patch(`${API}/reservations/${created.id}/cancel`).expect(200);
+    await request(app).patch(`${API}/reservations/${created.id}/cancel`).set('Authorization', STUDENT).expect(200);
     await book().expect(201);
   });
 
-  it('confirm returns 200 CONFIRMED, and 409 for a cancelled booking', async () => {
+  it('confirm (staff) returns 200 CONFIRMED, and 409 for a cancelled booking', async () => {
     const { body: first } = await book();
-    const confirmed = await request(app).patch(`${API}/reservations/${first.id}/confirm`);
+    const confirmed = await request(app).patch(`${API}/reservations/${first.id}/confirm`).set('Authorization', STAFF);
     expect(confirmed.status).toBe(200);
     expect(confirmed.body.status).toBe('CONFIRMED');
 
-    await request(app).patch(`${API}/reservations/${first.id}/cancel`).expect(200);
-    const revived = await request(app).patch(`${API}/reservations/${first.id}/confirm`);
+    await request(app).patch(`${API}/reservations/${first.id}/cancel`).set('Authorization', STUDENT).expect(200);
+    const revived = await request(app).patch(`${API}/reservations/${first.id}/confirm`).set('Authorization', STAFF);
     expect(revived.status).toBe(409);
     expect(revived.body.code).toBe('INVALID_STATUS_TRANSITION');
   });
 
   it.each(['cancel', 'confirm'])('%s returns 404 for unknown and malformed ids', async (action) => {
     for (const id of [new Types.ObjectId().toString(), 'rsv-999']) {
-      const res = await request(app).patch(`${API}/reservations/${id}/${action}`);
+      const res = await request(app).patch(`${API}/reservations/${id}/${action}`).set('Authorization', STAFF);
       expect(res.status).toBe(404);
       expect(res.body.code).toBe('RESERVATION_NOT_FOUND');
     }

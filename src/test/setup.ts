@@ -12,6 +12,9 @@ import os from 'os';
 // src/config requires MONGO_URI when it is imported. Tests never use this value:
 // they connect to the in-memory server below. It only has to exist.
 process.env.MONGO_URI ??= 'mongodb://127.0.0.1:27017/campushub-test-unused';
+// Test-only signing secret (>= 32 chars) and dev-login enabled, also read at import time.
+process.env.JWT_SECRET ??= 'test-only-jwt-secret-not-for-production-use';
+process.env.AUTH_DEV_LOGIN ??= 'true';
 
 // Same MongoDB line as development (Docker mongo:7). Override with MONGOMS_VERSION if needed.
 const MONGODB_VERSION = process.env.MONGOMS_VERSION ?? '7.0.14';
