@@ -4,9 +4,9 @@
 
 | | URL |
 |---|---|
-| **Live Application URL** | `https://campushub-web.onrender.com` ← replace with your web app URL |
-| **Live API Health Check URL** | `https://campushub-api.onrender.com/api/v1/health` ← replace with your API URL |
-| Live API base URL | `https://campushub-api.onrender.com/api/v1` ← replace |
+| **Live Application URL** | `https://campushub-web-4erb.onrender.com` |
+| **Live API Health Check URL** | `https://campushub-api-wzwl.onrender.com/api/v1/health` |
+| Live API base URL | `https://campushub-api-wzwl.onrender.com/api/v1` |
 
 Hosting: Render free tier (API as a Docker web service, web app as a static site), database on a
 MongoDB Atlas free (M0) cluster. Free Render services sleep after about 15 minutes without traffic;
