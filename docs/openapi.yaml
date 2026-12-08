@@ -4,6 +4,8 @@ info:
   version: 1.0.0
   description: >-
     API specification for managing campus resources and time-slotted reservations.
+    Browsers on other origins may call the API only if their origin is listed in the
+    server's CLIENT_ORIGIN setting (CORS); Authorization headers, never cookies, carry auth.
     This document is the authoritative contract for the CampusHub reservation engine.
     Route handlers, TypeScript interfaces, and database models must not add, rename,
     or omit any path, parameter, field, or status code defined here.
@@ -26,8 +28,33 @@ tags:
     description: Time-slotted reservations of campus resources.
   - name: Auth
     description: Development-only token issuing (real tokens come from the identity provider).
+  - name: Operations
+    description: Health checks for hosting platforms and container orchestration.
 
 paths:
+  /health:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Liveness and database readiness
+      description: >-
+        Public. 200 when the API is running and connected to MongoDB, 503 otherwise.
+        Used by the Render health check and the Docker HEALTHCHECK.
+      security: []
+      responses:
+        '200':
+          description: Healthy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '503':
+          description: Running, but the database is not connected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
   /resources:
     get:
       tags: [Resources]
@@ -238,7 +265,9 @@ paths:
       description: >-
         Development and testing only. Exists only when the server runs with
         AUTH_DEV_LOGIN=true and NODE_ENV is not production; otherwise this path returns 404.
-        In production, access tokens are issued by the university identity provider.
+        A production demo deployment may opt in with ALLOW_DEMO_LOGIN_IN_PRODUCTION=true, in
+        which case only STUDENT tokens are issued (STAFF/ADMIN -> 403). In a real production
+        system, access tokens are issued by the university identity provider.
       security: []
       requestBody:
         required: true
@@ -255,6 +284,8 @@ paths:
                 $ref: '#/components/schemas/AccessToken'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -366,6 +397,21 @@ components:
           readOnly: true
           enum: [PENDING, CONFIRMED, CANCELLED]
           example: PENDING
+
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required: [status, database, uptimeSeconds]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        database:
+          type: string
+          enum: [connected, disconnected]
+        uptimeSeconds:
+          type: integer
+          example: 3600
 
     DevLoginRequest:
       type: object

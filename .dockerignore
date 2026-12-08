@@ -1,0 +1,16 @@
+# Keep images small and secrets out of the build context.
+**/node_modules
+dist
+client/dist
+coverage
+logs
+*.log
+.git
+.github
+.env
+.env.*
+docs
+e2e
+test-results
+playwright-report
+blob-report

@@ -15,8 +15,15 @@ export interface AppConfig {
   readonly jwtSecret: string;
   /** Access token lifetime in seconds (JWT_TTL_SECONDS, default 3600). */
   readonly jwtTtlSeconds: number;
-  /** POST /auth/dev-login is mounted only if AUTH_DEV_LOGIN=true and NODE_ENV is not production. */
+  /**
+   * POST /auth/dev-login is mounted if AUTH_DEV_LOGIN=true and either NODE_ENV is not production,
+   * or ALLOW_DEMO_LOGIN_IN_PRODUCTION=true is also set (public demo deployments).
+   */
   readonly authDevLogin: boolean;
+  /** In production demo mode dev-login issues STUDENT tokens only, never STAFF/ADMIN. */
+  readonly devLoginStudentOnly: boolean;
+  /** Origins allowed to call the API cross-origin (CLIENT_ORIGIN, comma-separated). Empty = same-origin only. */
+  readonly clientOrigins: readonly string[];
 }
 
 function requireEnv(name: string): string {
@@ -55,15 +62,43 @@ function parsePositiveInt(raw: string | undefined, fallback: number, name: strin
   return value;
 }
 
+/** First of several equivalent variable names that is set (MONGO_URI or MONGODB_URI). */
+function requireEnvAlias(names: readonly string[]): string {
+  const name = names.find((n) => (process.env[n] ?? '').trim() !== '');
+  return requireEnv(name ?? names[0]!);
+}
+
+/** "https://a.example, https://b.example/" -> ["https://a.example", "https://b.example"] */
+export function parseOrigins(raw: string | undefined): string[] {
+  if (raw === undefined || raw.trim() === '') return [];
+  return raw.split(',').map((entry) => {
+    let url: URL;
+    try {
+      url = new URL(entry.trim());
+    } catch {
+      throw new Error(`Invalid CLIENT_ORIGIN entry "${entry.trim()}": expected e.g. https://campushub.example.com`);
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      throw new Error(`CLIENT_ORIGIN entries must be http(s) origins, got "${entry.trim()}".`);
+    }
+    return url.origin;
+  });
+}
+
 const nodeEnv = process.env.NODE_ENV ?? 'development';
+const isProduction = nodeEnv === 'production';
 
 export const config: AppConfig = Object.freeze({
   nodeEnv,
   port: parsePort(process.env.PORT, 3000),
-  mongoUri: requireEnv('MONGO_URI'),
+  mongoUri: requireEnvAlias(['MONGO_URI', 'MONGODB_URI']),
   apiPrefix: process.env.API_PREFIX ?? '/api/v1',
   jwtSecret: requireSecret('JWT_SECRET', 32),
   jwtTtlSeconds: parsePositiveInt(process.env.JWT_TTL_SECONDS, 3600, 'JWT_TTL_SECONDS'),
-  // Never in production, even if the flag is set by mistake.
-  authDevLogin: process.env.AUTH_DEV_LOGIN === 'true' && nodeEnv !== 'production',
+  // In production only with an explicit, separately named opt-in (demo deployments).
+  authDevLogin:
+    process.env.AUTH_DEV_LOGIN === 'true' &&
+    (!isProduction || process.env.ALLOW_DEMO_LOGIN_IN_PRODUCTION === 'true'),
+  devLoginStudentOnly: isProduction,
+  clientOrigins: parseOrigins(process.env.CLIENT_ORIGIN),
 });

@@ -68,6 +68,13 @@ Domain rules (enforced in `services/`):
 - Selectors live in `e2e/support/campushub.page.ts` and use roles, labels, and visible text only; never CSS classes or XPath. If an element can't be found accessibly, fix the UI's semantics (label, role, accessible name) instead of adding a brittle selector.
 - Each test resets data via the test-only control server (`e2e/support/start-e2e-api.ts`); tests run serially (`workers: 1`).
 
+## Deployment (`Dockerfile`, `client/Dockerfile`, `docker-compose.yml`, `render.yaml`)
+
+- Both images build from the repository root (they compile against `shared/`). Keep the runtime image free of dev dependencies: `npm run build` output plus `npm ci --omit=dev`.
+- `GET /api/v1/health` is the health check for Docker and Render; keep it public and fast.
+- Configuration comes only from environment variables (`src/config/`). Secrets go in `.env` locally and in the hosting dashboard in production, never in `render.yaml` or the Dockerfiles.
+- Cross-origin access is controlled by `CLIENT_ORIGIN` (`middleware/cors.ts`); never allow `*` or credentials.
+
 ## CI and auto-heal (`.github/workflows/ci.yml`)
 
 - Every push/PR to `main` runs `npm ci`, `npm run lint`, and `npm test`. Keep all three green.

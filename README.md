@@ -115,6 +115,17 @@ npm run test:e2e:ui           # Playwright UI mode
 npx playwright show-report    # HTML report of the last run
 ```
 
+## Docker and deployment
+
+```bash
+docker compose up --build                                  # MongoDB + API (:5000) + web app (:3000)
+docker compose exec backend node dist/scripts/seed.js      # sample data
+```
+
+Production images: `Dockerfile` (API) and `client/Dockerfile` (web app on Nginx). Cloud deployment
+is defined in `render.yaml` (Render Blueprint, MongoDB Atlas). Live URLs, environment variables,
+the CORS setup, and the live end-to-end check (`npm run test:live`): `docs/deployment.md`.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, and `npm test` on every push and pull request to `main`. When Jest fails on a pull request, an `auto-fix` job asks an AI model (Anthropic, or any OpenAI-compatible API) for a patch, verifies it against the full test suite, and opens a `fix/auto-heal-<run id>` pull request for human review. Details and safeguards: `docs/lab8-ci-auto-heal.md`.

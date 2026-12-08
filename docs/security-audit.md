@@ -130,8 +130,11 @@ for each run is in `docs/security-scan-results.md`):
 | detect-non-literal-fs-filename | `scripts/auto-heal.ts` | Accepted (CI-only) | runs only in CI on the repository checkout; paths come from git and are restricted to `src/**/*.ts` by `isPatchable` |
 | detect-child-process | `scripts/auto-heal.ts` (`spawnSync`) | Accepted (CI-only) | fixed commands (`git`, `npx jest`) with argument arrays, no shell, no user input |
 | detect-non-literal-regexp | `e2e/support/campushub.page.ts` | False positive (test code) | builds a pattern from test constants and escapes regex metacharacters first |
+| detect-unsafe-regex | `src/validators/common.ts` (`DATE_TIME_PATTERN`) | False positive, verified | no nested quantifiers, so matching is linear: measured 1.1 ms for a 1,000,000-character adversarial timestamp; request bodies are also capped at 10 kB. Locked in by `src/validators/__tests__/redos.test.ts` |
+| detect-object-injection | `src/routes/__tests__/reservation.routes.test.ts` | False positive (test code) | indexes a fixed fuzzing array with a seeded random number |
 
-No finding called for a code change; the injection risk these rules look for is handled by the
+The first real scan (`docs/security-scan-results.md`, 2026-12-01) reported 17 warnings and 0 errors;
+every one falls under a row above. No finding called for a code change; the injection risk these rules look for is handled by the
 validators and the sanitizer above. If a scan shows a finding not listed here, triage it the same
 way: identify where the key or path comes from, and fix it if it can come from a request.
 
@@ -148,7 +151,7 @@ uploading the results as an artifact. Runtime dependencies stay minimal (`expres
 
 | ID | Risk | Mitigation now | Recommended next step |
 |---|---|---|---|
-| R1 | Dev-login can issue a token for any user if enabled on a reachable server | off unless `AUTH_DEV_LOGIN=true`; impossible when `NODE_ENV=production`; startup warning when on | integrate the university identity provider (OIDC) and delete dev-login |
+| R1 | Dev-login issues a token for any user id it is given | off unless `AUTH_DEV_LOGIN=true`. In production it additionally needs `ALLOW_DEMO_LOGIN_IN_PRODUCTION=true` (Lab 11 public demo, since there is no identity provider yet) and then issues **STUDENT tokens only**: a visitor can act as a student, never confirm bookings or act as staff. Startup warning when on | integrate the university identity provider (OIDC), remove dev-login, and drop the demo flag |
 | R2 | No rate limiting (brute force, booking spam) | tokens are signed, so guessing is not feasible; bookings require a valid identity | add a rate limiter at the API gateway or with `express-rate-limit` |
 | R3 | Tokens cannot be revoked before they expire | 1-hour lifetime (`JWT_TTL_SECONDS`) | short-lived tokens plus refresh tokens from the identity provider |
 | R4 | The per-resource booking lock is per process | correct for the current single-process deployment | MongoDB transactions if the API is scaled out |

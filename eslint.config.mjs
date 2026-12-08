@@ -6,7 +6,7 @@ import pluginSecurity from 'eslint-plugin-security';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist/', 'coverage/', 'logs/', 'client/', 'playwright-report/', 'test-results/', 'blob-report/'] },
+  { ignores: ['dist/', 'coverage/', 'logs/', 'client/', 'playwright-report/', 'test-results/', 'blob-report/', 'playwright-report-live/', 'test-results-live/'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   // Security static analysis (Lab 10). Findings are triaged in docs/security-audit.md.

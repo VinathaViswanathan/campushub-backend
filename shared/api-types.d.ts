@@ -71,3 +71,10 @@ export interface AccessToken {
   userId: string;
   role: UserRole;
 }
+
+/** GET /health response. */
+export interface HealthStatus {
+  status: 'ok' | 'degraded';
+  database: 'connected' | 'disconnected';
+  uptimeSeconds: number;
+}

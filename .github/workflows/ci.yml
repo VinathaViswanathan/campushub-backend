@@ -85,6 +85,46 @@ jobs:
           path: docs/security-scan-results.md
           retention-days: 30
 
+  docker:
+    name: Docker images and stack
+    runs-on: ubuntu-22.04
+    env:
+      JWT_SECRET: ci-only-jwt-secret-for-the-docker-stack-0123456789
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t campushub-backend .
+
+      - name: Build frontend image
+        run: docker build -f client/Dockerfile -t campushub-frontend .
+
+      - name: Start MongoDB, API, and web app
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: End-to-end check through the web container
+        run: |
+          docker compose exec -T backend node dist/scripts/seed.js
+          curl -fsS http://localhost:5000/api/v1/health
+          curl -fsS http://localhost:3000/ | grep -q '<div id="root">'
+          TOKEN=$(curl -fsS -X POST http://localhost:3000/api/v1/auth/dev-login \
+            -H 'Content-Type: application/json' -d '{"userId":"ci-student"}' \
+            | node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
+          RID=$(curl -fsS 'http://localhost:3000/api/v1/resources?type=ROOM' \
+            | node -pe 'JSON.parse(require("fs").readFileSync(0))[0].id')
+          curl -fsS -X POST http://localhost:3000/api/v1/reservations \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"resourceId\":\"$RID\",\"userId\":\"ci-student\",\"startTime\":\"2030-01-01T10:00:00Z\",\"endTime\":\"2030-01-01T11:00:00Z\"}"
+
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
   auto-fix:
     name: Auto-heal failing tests
     needs: test

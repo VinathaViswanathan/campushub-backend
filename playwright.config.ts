@@ -12,6 +12,7 @@ import { E2E_PORTS } from './e2e/support/test-data';
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  testIgnore: '**/live/**', // live checks run against the deployed app: playwright.live.config.ts
 
   // All tests share one in-memory database and reset it before each test, so run them one at a time.
   fullyParallel: false,

@@ -1,0 +1,61 @@
+# Local production-like stack: MongoDB + API (Express) + web app (React on Nginx).
+#   docker compose up --build      then open http://localhost:3000
+#   docker compose exec backend node dist/scripts/seed.js     (load sample data)
+# Secrets come from the .env file in this folder (git-ignored); JWT_SECRET is required.
+name: campushub
+
+services:
+  mongo:
+    image: mongo:latest
+    restart: unless-stopped
+    # Host port 27018 by default so it does not clash with a MongoDB already on 27017.
+    ports:
+      - "${MONGO_HOST_PORT:-27018}:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: campushub-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      MONGO_URI: mongodb://mongo:27017/campushub
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env-example)}
+      # Demo sign-in so the web app works without an identity provider (STUDENT tokens only).
+      AUTH_DEV_LOGIN: "true"
+      ALLOW_DEMO_LOGIN_IN_PRODUCTION: "true"
+      # Not needed here: the web app reaches the API through Nginx on the same origin.
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-}
+    # macOS: AirPlay Receiver may already use port 5000; set BACKEND_HOST_PORT=5001 in .env if so.
+    ports:
+      - "${BACKEND_HOST_PORT:-5000}:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    image: campushub-frontend
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://backend:5000
+    ports:
+      - "${FRONTEND_HOST_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

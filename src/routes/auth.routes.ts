@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { devLogin } from '../controllers/auth.controller';
+import { devLoginHandler } from '../controllers/auth.controller';
 
-/** Development-only token issuing; see config.authDevLogin. */
-const router: Router = Router();
-
-router.post('/dev-login', devLogin);
-
-export default router;
+/** Development/demo token issuing; see config.authDevLogin and config.devLoginStudentOnly. */
+export function buildAuthRouter(options: { studentOnly: boolean }): Router {
+  const router: Router = Router();
+  router.post('/dev-login', devLoginHandler(options.studentOnly));
+  return router;
+}
