@@ -49,3 +49,9 @@ Feature: Campus resource reservation
     When I cancel the reservation for "Projector #3" in "My bookings"
     Then "My bookings" should show that I have no active reservations
     And I can reserve "Projector #3" for tomorrow from "9:00 AM" to "10:00 AM" again
+
+  Scenario: A misconfigured API address shows an error instead of a blank page
+    Given the API address points at a server that answers with a web page instead of data
+    When I reload the CampusHub home page
+    Then I should see the error "The server sent an unexpected response"
+    And the page should stay usable with its heading and filters visible

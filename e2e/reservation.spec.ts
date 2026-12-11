@@ -164,4 +164,24 @@ test.describe('Feature: Campus resource reservation', () => {
       await expect(app.bookingItem('Projector #3')).toHaveCount(1);
     });
   });
+
+  // Regression test for the Lab 11 deployment incident: a wrong VITE_API_BASE_URL made the static
+  // host answer API calls with index.html (HTTP 200), and the app crashed to a black screen.
+  test('Scenario: A misconfigured API address shows an error instead of a blank page', async ({ page }) => {
+    await test.step('Given the API address points at a server that answers with a web page instead of data', async () => {
+      await page.route('**/api/v1/resources**', (route) =>
+        route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>CampusHub</title>' }),
+      );
+    });
+    await test.step('When I reload the CampusHub home page', async () => {
+      await page.reload();
+    });
+    await test.step('Then I should see the error "The server sent an unexpected response"', async () => {
+      await expect(page.getByRole('alert').first()).toContainText('The server sent an unexpected response');
+    });
+    await test.step('And the page should stay usable with its heading and filters visible', async () => {
+      await expect(app.directory.getByRole('heading', { name: 'Rooms, labs, and equipment' })).toBeVisible();
+      await expect(app.directory.getByRole('group', { name: 'Filter by type' })).toBeVisible();
+    });
+  });
 });

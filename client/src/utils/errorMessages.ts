@@ -20,6 +20,8 @@ export function toUserMessage(err: unknown): string {
       return 'Your session has expired or is invalid. Switch student to sign in again.';
     case 'FORBIDDEN':
       return 'You can only view and change your own reservations.';
+    case 'INVALID_RESPONSE':
+      return 'The server sent an unexpected response. If you just deployed CampusHub, check that VITE_API_BASE_URL points to the API.';
     case 'NETWORK_ERROR':
       return 'Cannot reach the CampusHub server. Make sure the backend is running, then try again.';
     default:

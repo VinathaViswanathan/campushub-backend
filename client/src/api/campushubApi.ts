@@ -17,7 +17,7 @@ import type {
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 /** Client-side codes for failures that never produced an ErrorResponse body. */
-export type ClientErrorCode = 'NETWORK_ERROR' | 'UNKNOWN_ERROR';
+export type ClientErrorCode = 'NETWORK_ERROR' | 'INVALID_RESPONSE' | 'UNKNOWN_ERROR';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -95,6 +95,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       response.status,
       'UNKNOWN_ERROR',
       `Request failed with HTTP ${response.status}.`,
+    );
+  }
+  // Every API success response is JSON. A 2xx without a JSON body means the request reached
+  // something other than the API, e.g. a static host returning index.html because
+  // VITE_API_BASE_URL is wrong. Report it instead of handing `undefined` to the UI.
+  if (body === undefined) {
+    throw new ApiError(
+      response.status,
+      'INVALID_RESPONSE',
+      `Expected JSON from ${API_BASE_URL}${path} but received ${response.headers.get('content-type') ?? 'no content type'}.`,
     );
   }
   return body as T;
