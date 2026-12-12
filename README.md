@@ -10,7 +10,7 @@ labs with AI coding agents working under the rules in [`AGENTS.md`](AGENTS.md).
 |---|---|
 | **Live application** | <https://campushub-web-4erb.onrender.com> |
 | **Live API health check** | <https://campushub-api-wzwl.onrender.com/api/v1/health> |
-| **Screencast (5 min)** | `SCREENCAST_URL` ← replace with your public video link |
+| **Screencast (5 min)** | [Watch the 5-minute demo](https://drive.google.com/file/d/1rPKDKifVb06l81mD0J7fAecLUEsrSPEV/view?usp=sharing) |
 | API contract | [`docs/openapi.yaml`](docs/openapi.yaml) |
 | Prompt trajectory report | [`docs/prompt-trajectory-report.md`](docs/prompt-trajectory-report.md) |
 
